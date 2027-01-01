@@ -161,4 +161,53 @@ const buildConfigHeader = `#pragma once
 `;
 writeFileSync(join(vayuDest, 'vayu_build_config.h'), buildConfigHeader, 'utf8');
 
+patchFile('Telegram/CMakeLists.txt', (src) => {
+  if (src.includes('vayu/vayu_telemetry.cpp')) {
+    return src;
+  }
+  const block = `
+set(vayu_files
+    vayu/vayu_build_config.h
+    vayu/vayu_meta.h
+    vayu/vayu_custom_emoji.h
+    vayu/vayu_custom_emoji.cpp
+    vayu/vayu_telemetry.h
+    vayu/vayu_telemetry.cpp
+    vayu/vayu_crash.h
+    vayu/vayu_crash.cpp
+    vayu/vayu_updater.h
+    vayu/vayu_updater.cpp
+)
+set(vayu_src_paths
+    \${src_loc}/vayu/vayu_custom_emoji.cpp
+    \${src_loc}/vayu/vayu_telemetry.cpp
+    \${src_loc}/vayu/vayu_crash.cpp
+    \${src_loc}/vayu/vayu_updater.cpp
+)
+set_source_files_properties(\${vayu_src_paths} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+`;
+  let out = src.replace('set(ayugram_files', `${block}\nset(ayugram_files`);
+  out = out.replace('${ayugram_files}', '${ayugram_files}\n    ${vayu_files}');
+  return out;
+});
+
+patchFile('Telegram/SourceFiles/ayu/ayu_infra.cpp', (src) => {
+  if (src.includes('vayu/vayu_telemetry.h')) {
+    return src;
+  }
+  let out = src.replace(
+    '#include "ayu/ayu_infra.h"',
+    '#include "ayu/ayu_infra.h"\n#include "vayu/vayu_telemetry.h"',
+  );
+  out = out.replace(
+    'AyuLanguage::currentInstance()->fetchLanguage(id, baseId);',
+    'Q_UNUSED(id); Q_UNUSED(baseId);',
+  );
+  out = out.replace(
+    'InitTranslator();',
+    'InitTranslator();\n\tVayu::SendAnonymousStartupPing(true, {});',
+  );
+  return out;
+});
+
 console.log(`[patch] completed native Vayu Desktop rebrand inside ${target}`);

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       only_cache:
-        description: 'Build and cache Libraries only (recommended for cold first run)'
+        description: 'Build and cache Libraries only'
         type: boolean
         default: false
 
@@ -18,9 +18,9 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 340
+    timeout-minutes: 350
     env:
-      CACHE_KEY: ayu760-win64-v1
+      CACHE_KEY: ayu760-win64-dbg-v1
       ONLY_CACHE: ${{ inputs.only_cache || false }}
       TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
@@ -39,7 +39,7 @@ jobs:
           $before = (Get-PSDrive C).Free / 1GB
           Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
           wsl --shutdown 2> $null
-          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
           Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
@@ -81,7 +81,6 @@ jobs:
           curl.exe -sSL --retry 5 -o $archive "https://github.com/AyuGram/AyuGramDesktop/releases/download/v7.6.0/AyuGramDesktop-7.6.0-full.tar.gz"
           tar -xzf $archive -C "$env:TBUILD\tdesktop" --strip-components=1
           Remove-Item $archive -Force -ErrorAction SilentlyContinue
-          Write-Host "Extracted native desktop source into $env:TDESKTOP_DIR"
 
       - name: Apply Vayu branding, Pure Black theme, icons, and native modules
         run: node scripts/patch-ayudesktop.mjs
@@ -91,26 +90,42 @@ jobs:
         with:
           arch: amd64
 
-      - name: Cache ThirdParty
-        uses: actions/cache@v4
+      - name: Restore ThirdParty cache
+        id: cache-tp
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: win-x64-third-party-${{ env.CACHE_KEY }}
           restore-keys: win-x64-third-party-
 
-      - name: Cache Libraries
-        uses: actions/cache@v4
+      - name: Restore Libraries cache
+        id: cache-libs
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.LibrariesPath }}
           key: win-x64-libs-${{ env.CACHE_KEY }}
           restore-keys: win-x64-libs-
 
-      - name: Prepare native C++/Qt6 Libraries
+      - name: Prepare native C++/Qt6 Libraries (skip-release fast path)
         run: |
           set CARGO_INCREMENTAL=0
           call "%TDESKTOP_DIR%\Telegram\build\prepare\win.bat" skip-release silent
 
-      - name: Configure and build Vayu native Release binary
+      - name: Save ThirdParty cache
+        if: always() && steps.cache-tp.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win-x64-third-party-${{ env.CACHE_KEY }}
+
+      - name: Save Libraries cache
+        if: always() && steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: win-x64-libs-${{ env.CACHE_KEY }}
+
+      - name: Configure and build Vayu native binary
         if: env.ONLY_CACHE != 'true'
         run: |
           if "%TELEGRAM_API_ID%"=="" (
@@ -119,15 +134,15 @@ jobs:
             set API_ARGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%
           )
           cd /d "%TDESKTOP_DIR%\Telegram"
-          call configure.bat x64 %API_ARGS% -D CMAKE_CONFIGURATION_TYPES=Release -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
-          cmake --build ..\out --config Release --parallel
+          call configure.bat x64 %API_ARGS% -D CMAKE_CONFIGURATION_TYPES=Debug -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          cmake --build ..\out --config Debug --parallel
 
       - name: Package installer, portable ZIP, and SHA-256 sidecars
         if: env.ONLY_CACHE != 'true'
         shell: pwsh
         run: |
           $env:TDESKTOP_DIR = "$env:TBUILD\tdesktop"
-          $env:RELEASE_BIN_DIR = "$env:TBUILD\tdesktop\out\Release"
+          $env:RELEASE_BIN_DIR = "$env:TBUILD\tdesktop\out\Debug"
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
             choco install innosetup -y --no-progress | Out-Null
             $env:PATH += ";C:\Program Files (x86)\Inno Setup 6"

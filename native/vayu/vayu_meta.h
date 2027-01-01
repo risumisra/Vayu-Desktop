@@ -1,5 +1,7 @@
 #pragma once
 
+#include "vayu/vayu_build_config.h"
+
 namespace Vayu {
 
 inline constexpr auto kDisplayName = "Vayu";
