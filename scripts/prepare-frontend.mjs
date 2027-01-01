@@ -41,7 +41,7 @@ if (!telegramApiId || !telegramApiHash) {
 }
 
 if (!existsSync(resolve(upstreamDir, 'node_modules'))) {
-  run('npm ci --legacy-peer-deps', upstreamDir);
+  run('npm ci', upstreamDir);
 }
 
 const envContent = [
