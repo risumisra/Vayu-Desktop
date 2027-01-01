@@ -68,9 +68,11 @@ writeFileSync(resolve(outDir, `${zipName}.sha256`), `${zipSha}  ${zipName}\n`, '
 const installerSize = statSync(installerDst).size;
 const zipSize = statSync(zipDst).size;
 
+const hasApiCreds = Boolean(process.env.TELEGRAM_API_ID && process.env.TELEGRAM_API_HASH);
 const notes = [
   '## Vayu Desktop 03.02.48',
   '',
+  ...(hasApiCreds ? [] : ['> Build note: `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` were not set in CI secrets during this build. Add them and re-run workflow to enable live Telegram MTProto sign-in.', '']),
   `- Installer: \`${installerName}\` (${installerSize} bytes)`,
   `- Portable: \`${zipName}\` (${zipSize} bytes)`,
   '',

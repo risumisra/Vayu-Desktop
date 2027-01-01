@@ -37,6 +37,10 @@ replaceIfPresent('vite.config.ts', (src) => {
     /const defaultAppTitle = `Telegram\$\{[^`]+`;/,
     "const defaultAppTitle = 'Vayu';",
   );
+  out = out.replace(
+    "if (appEnv !== 'test' && (!telegramApiId || !telegramApiHash)) {",
+    "if (appEnv !== 'test' && process.env.VAYU_ALLOW_EMPTY_CREDS !== '1' && (!telegramApiId || !telegramApiHash)) {",
+  );
   return out;
 });
 

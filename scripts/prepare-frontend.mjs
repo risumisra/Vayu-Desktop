@@ -37,7 +37,7 @@ run('node scripts/patch-upstream.mjs');
 const telegramApiId = process.env.TELEGRAM_API_ID || '';
 const telegramApiHash = process.env.TELEGRAM_API_HASH || '';
 if (!telegramApiId || !telegramApiHash) {
-  console.warn('[prepare] WARNING: TELEGRAM_API_ID or TELEGRAM_API_HASH is empty. Configure GitHub Secrets for live MTProto sign-in.');
+  console.warn('[prepare] WARNING: TELEGRAM_API_ID or TELEGRAM_API_HASH is empty. Building unconfigured shell; set GitHub Secrets for live MTProto sign-in.');
 }
 
 if (!existsSync(resolve(upstreamDir, 'node_modules'))) {
@@ -62,6 +62,7 @@ run('npm run build:production', upstreamDir, {
   TELEGRAM_API_ID: telegramApiId,
   TELEGRAM_API_HASH: telegramApiHash,
   BASE_URL: 'https://vayu.barbarik.dev/',
+  VAYU_ALLOW_EMPTY_CREDS: !telegramApiId || !telegramApiHash ? '1' : '0',
 });
 
 const upstreamDist = resolve(upstreamDir, 'dist');
