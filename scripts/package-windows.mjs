@@ -1,13 +1,12 @@
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const root = process.cwd();
+const tdesktopDir = resolve(process.env.TDESKTOP_DIR || join(root, '.upstream/tdesktop'));
+const releaseBinDir = resolve(process.env.RELEASE_BIN_DIR || join(tdesktopDir, 'out/Release'));
 const outDir = resolve(root, 'release-out');
-const targetDir = resolve(root, 'src-tauri/target/x86_64-pc-windows-msvc/release');
-const fallbackTargetDir = resolve(root, 'src-tauri/target/release');
-const activeTarget = existsSync(targetDir) ? targetDir : fallbackTargetDir;
 
 const now = new Date();
 const yyyy = now.getUTCFullYear();
@@ -24,67 +23,108 @@ function sha256Of(filePath) {
   return hash.digest('hex').toLowerCase();
 }
 
-const nsisDir = resolve(activeTarget, 'bundle/nsis');
-if (!existsSync(nsisDir)) {
-  throw new Error(`NSIS output directory not found: ${nsisDir}`);
-}
-const nsisExe = readdirSync(nsisDir).find((f) => f.toLowerCase().endsWith('.exe'));
-if (!nsisExe) {
-  throw new Error('NSIS installer .exe not found');
+const candidates = ['Vayu.exe', 'AyuGram.exe', 'Telegram.exe'];
+const foundExe = candidates.find((n) => existsSync(join(releaseBinDir, n)));
+if (!foundExe) {
+  throw new Error(`No compiled executable found in ${releaseBinDir}`);
 }
 
-const installerName = `VAYU-win-x64-${dateStamp}.exe`;
-const installerDst = resolve(outDir, installerName);
-copyFileSync(resolve(nsisDir, nsisExe), installerDst);
-const installerSha = sha256Of(installerDst);
-writeFileSync(resolve(outDir, `${installerName}.sha256`), `${installerSha}  ${installerName}\n`, 'utf8');
-
-const portableStage = resolve(outDir, 'portable-stage');
+const portableStage = join(outDir, 'portable-stage');
 mkdirSync(portableStage, { recursive: true });
-const exeName = existsSync(resolve(activeTarget, 'vayu-desktop.exe'))
-  ? 'vayu-desktop.exe'
-  : readdirSync(activeTarget).find((f) => f.toLowerCase().endsWith('.exe') && !f.toLowerCase().includes('setup'));
-if (!exeName) {
-  throw new Error('Compiled Windows executable not found');
+copyFileSync(join(releaseBinDir, foundExe), join(portableStage, 'Vayu.exe'));
+for (const extra of readdirSync(releaseBinDir)) {
+  if (extra.endsWith('.dll') || extra === 'modules') {
+    const src = join(releaseBinDir, extra);
+    const dst = join(portableStage, extra);
+    if (statSync(src).isFile()) {
+      copyFileSync(src, dst);
+    }
+  }
 }
-copyFileSync(resolve(activeTarget, exeName), resolve(portableStage, 'Vayu.exe'));
-copyFileSync(resolve(root, 'LICENSE'), resolve(portableStage, 'LICENSE'));
+copyFileSync(join(root, 'LICENSE'), join(portableStage, 'LICENSE'));
 writeFileSync(
-  resolve(portableStage, 'README.txt'),
-  'Vayu Desktop 03.02.48 (Portable)\nRun Vayu.exe directly. Configuration and local history are stored in %APPDATA%\\Vayu.\n',
+  join(portableStage, 'README.txt'),
+  'Vayu Desktop 03.02.48 (Native C++/Qt6 Portable)\nRun Vayu.exe directly.\n',
   'utf8',
 );
 
 const zipName = `VAYU-win-x64-${dateStamp}.zip`;
-const zipDst = resolve(outDir, zipName);
+const zipPath = join(outDir, zipName);
 execSync(
-  `powershell -NoProfile -Command "Compress-Archive -Path '${portableStage}\\*' -DestinationPath '${zipDst}' -Force"`,
+  `powershell -NoProfile -Command "Compress-Archive -Path '${portableStage}\\*' -DestinationPath '${zipPath}' -Force"`,
   { stdio: 'inherit' },
 );
 rmSync(portableStage, { recursive: true, force: true });
-const zipSha = sha256Of(zipDst);
-writeFileSync(resolve(outDir, `${zipName}.sha256`), `${zipSha}  ${zipName}\n`, 'utf8');
+const zipSha = sha256Of(zipPath);
+writeFileSync(join(outDir, `${zipName}.sha256`), `${zipSha}  ${zipName}\n`, 'utf8');
 
-const installerSize = statSync(installerDst).size;
-const zipSize = statSync(zipDst).size;
+const installerName = `VAYU-win-x64-${dateStamp}.exe`;
+const installerPath = join(outDir, installerName);
+const issPath = join(tdesktopDir, 'Telegram/build/setup.iss');
+let hasInstaller = false;
+try {
+  execSync('where iscc', { stdio: 'ignore' });
+  if (existsSync(issPath)) {
+    const stageSetup = join(outDir, 'setup-stage');
+    mkdirSync(stageSetup, { recursive: true });
+    copyFileSync(join(releaseBinDir, foundExe), join(stageSetup, 'Vayu.exe'));
+    const customIss = join(outDir, 'vayu-setup.iss');
+    writeFileSync(customIss, `
+[Setup]
+AppId={{9F4C2E7B-1A83-4D6E-B502-7C8E3A1F0348}
+AppName=Vayu
+AppVersion=03.02.48
+AppPublisher=Vayu
+AppPublisherURL=https://vayu.barbarik.dev
+AppSupportURL=https://github.com/risumisra/Vayu-Desktop
+AppUpdatesURL=https://github.com/risumisra/Vayu-Desktop/releases
+DefaultDirName={localappdata}\\Vayu
+DefaultGroupName=Vayu
+OutputDir=${outDir}
+OutputBaseFilename=VAYU-win-x64-${dateStamp}
+SetupIconFile=${join(root, 'assets/icons/icon.ico')}
+UninstallDisplayIcon={app}\\Vayu.exe
+Compression=lzma2
+SolidCompression=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+WizardStyle=modern
+CloseApplications=force
 
-const hasApiCreds = Boolean(process.env.TELEGRAM_API_ID && process.env.TELEGRAM_API_HASH);
-const notes = [
-  '## Vayu Desktop 03.02.48',
-  '',
-  ...(hasApiCreds ? [] : ['> Build note: `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` were not set in CI secrets during this build. Add them and re-run workflow to enable live Telegram MTProto sign-in.', '']),
-  `- Installer: \`${installerName}\` (${installerSize} bytes)`,
-  `- Portable: \`${zipName}\` (${zipSize} bytes)`,
-  '',
-  `**SHA-256:** \`${installerSha}\``,
-  '',
-  `- Portable SHA-256: \`${zipSha}\``,
-  '- License: GNU GPL v3.0 or later',
-  '- Website: https://vayu.barbarik.dev',
-  '- Channel: https://t.me/vayugramofficial',
-].join('\n');
+[Files]
+Source: "${join(stageSetup, 'Vayu.exe')}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "${join(root, 'LICENSE')}"; DestDir: "{app}"; Flags: ignoreversion
 
-writeFileSync(resolve(outDir, 'release-notes.md'), notes, 'utf8');
+[Icons]
+Name: "{group}\\Vayu"; Filename: "{app}\\Vayu.exe"
+Name: "{autodesktop}\\Vayu"; Filename: "{app}\\Vayu.exe"
 
-console.log(`[package] ${installerName} size=${installerSize} sha256=${installerSha}`);
-console.log(`[package] ${zipName} size=${zipSize} sha256=${zipSha}`);
+[Run]
+Filename: "{app}\\Vayu.exe"; Description: "Launch Vayu"; Flags: nowait postinstall skipifsilent
+`, 'utf8');
+    execSync(`iscc "${customIss}"`, { stdio: 'inherit' });
+    rmSync(stageSetup, { recursive: true, force: true });
+    rmSync(customIss, { force: true });
+    hasInstaller = existsSync(installerPath);
+  }
+} catch {
+  console.log('[package] Inno Setup not found, skipping .exe installer');
+}
+
+const lines = ['## Vayu Desktop 03.02.48 (Native C++/Qt6)', ''];
+if (hasInstaller) {
+  const installerSha = sha256Of(installerPath);
+  writeFileSync(join(outDir, `${installerName}.sha256`), `${installerSha}  ${installerName}\n`, 'utf8');
+  lines.push(`- Installer: \`${installerName}\` (${statSync(installerPath).size} bytes)`);
+  lines.push(`- Portable: \`${zipName}\` (${statSync(zipPath).size} bytes)`);
+  lines.push('', `**SHA-256:** \`${installerSha}\``, '');
+  lines.push(`- Portable SHA-256: \`${zipSha}\``);
+  console.log(`[package] ${installerName} size=${statSync(installerPath).size} sha256=${installerSha}`);
+} else {
+  lines.push(`- Portable: \`${zipName}\` (${statSync(zipPath).size} bytes)`);
+  lines.push('', `**SHA-256:** \`${zipSha}\``);
+}
+lines.push('- License: GNU GPL v3.0 or later', '- Website: https://vayu.barbarik.dev', '- Channel: https://t.me/vayugramofficial');
+writeFileSync(join(outDir, 'release-notes.md'), lines.join('\n'), 'utf8');
+console.log(`[package] ${zipName} size=${statSync(zipPath).size} sha256=${zipSha}`);

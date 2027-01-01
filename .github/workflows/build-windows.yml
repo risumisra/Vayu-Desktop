@@ -1,4 +1,4 @@
-name: Build Windows Desktop
+name: Build Native Windows Desktop
 
 on:
   push:
@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only_cache:
+        description: 'Build and cache Libraries only (recommended for cold first run)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,16 +18,33 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 340
     env:
-      CARGO_TERM_COLOR: always
+      CACHE_KEY: ayu760-win64-v1
+      ONLY_CACHE: ${{ inputs.only_cache || false }}
       TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
       VAYU_STATS_ENDPOINT: ${{ secrets.VAYU_STATS_ENDPOINT }}
       VAYU_STATS_TOKEN: ${{ secrets.VAYU_STATS_TOKEN }}
       VAYU_CRASH_ENDPOINT: ${{ secrets.VAYU_CRASH_ENDPOINT }}
 
+    defaults:
+      run:
+        shell: cmd
+
     steps:
+      - name: Free up disk space
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
       - name: Checkout Vayu Desktop
         uses: actions/checkout@v4
 
@@ -31,60 +53,101 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Setup Rust stable (MSVC)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
-          targets: x86_64-pc-windows-msvc
+          python-version: '3.10'
 
-      - name: Cache Cargo registry and target
-        uses: Swatinem/rust-cache@v2
+      - name: Verify compliance and generate monochrome icons
+        run: |
+          npm run verify:compliance
+          npm run icons:generate
+
+      - name: Prepare build directories
+        shell: pwsh
+        run: |
+          $tbuild = "$env:USERPROFILE\TBuild"
+          New-Item -ItemType Directory -Force -Path "$tbuild\Libraries" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$tbuild\ThirdParty" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$tbuild\tdesktop" | Out-Null
+          "TBUILD=$tbuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LibrariesPath=$tbuild\Libraries\win64" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TDESKTOP_DIR=$tbuild\tdesktop" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Fetch native desktop base source (v7.6.0 full archive)
+        shell: pwsh
+        run: |
+          $archive = "$env:TBUILD\base-7.6.0.tar.gz"
+          curl.exe -sSL --retry 5 -o $archive "https://github.com/AyuGram/AyuGramDesktop/releases/download/v7.6.0/AyuGramDesktop-7.6.0-full.tar.gz"
+          tar -xzf $archive -C "$env:TBUILD\tdesktop" --strip-components=1
+          Remove-Item $archive -Force -ErrorAction SilentlyContinue
+          Write-Host "Extracted native desktop source into $env:TDESKTOP_DIR"
+
+      - name: Apply Vayu branding, Pure Black theme, icons, and native modules
+        run: node scripts/patch-ayudesktop.mjs
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
         with:
-          workspaces: src-tauri -> target
+          arch: amd64
 
-      - name: Cache upstream frontend node_modules
+      - name: Cache ThirdParty
         uses: actions/cache@v4
         with:
-          path: .upstream/telegram-tt/node_modules
-          key: upstream-nm-${{ runner.os }}-node24-v1
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win-x64-third-party-${{ env.CACHE_KEY }}
+          restore-keys: win-x64-third-party-
 
-      - name: Install Vayu Desktop dependencies
-        run: npm install --no-audit --no-fund
+      - name: Cache Libraries
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: win-x64-libs-${{ env.CACHE_KEY }}
+          restore-keys: win-x64-libs-
 
-      - name: Verify compliance rules
-        run: npm run verify:compliance
+      - name: Prepare native C++/Qt6 Libraries
+        run: |
+          set CARGO_INCREMENTAL=0
+          call "%TDESKTOP_DIR%\Telegram\build\prepare\win.bat" skip-release silent
 
-      - name: Generate monochrome icons
-        run: npm run icons:generate
-
-      - name: Typecheck Vayu TypeScript
-        run: npm run typecheck:vayu
-
-      - name: Prepare combined Telegram Web A + Vayu frontend
-        run: npm run prepare:frontend
-
-      - name: Check Rust backend
-        working-directory: src-tauri
-        run: cargo check --target x86_64-pc-windows-msvc
-
-      - name: Build Tauri v2 Windows installer
-        run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
+      - name: Configure and build Vayu native Release binary
+        if: env.ONLY_CACHE != 'true'
+        run: |
+          if "%TELEGRAM_API_ID%"=="" (
+            set API_ARGS=-D TDESKTOP_API_TEST=ON
+          ) else (
+            set API_ARGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%
+          )
+          cd /d "%TDESKTOP_DIR%\Telegram"
+          call configure.bat x64 %API_ARGS% -D CMAKE_CONFIGURATION_TYPES=Release -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          cmake --build ..\out --config Release --parallel
 
       - name: Package installer, portable ZIP, and SHA-256 sidecars
-        run: npm run package:windows
+        if: env.ONLY_CACHE != 'true'
+        shell: pwsh
+        run: |
+          $env:TDESKTOP_DIR = "$env:TBUILD\tdesktop"
+          $env:RELEASE_BIN_DIR = "$env:TBUILD\tdesktop\out\Release"
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress | Out-Null
+            $env:PATH += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          node scripts/package-windows.mjs
 
       - name: Upload build artifacts
+        if: env.ONLY_CACHE != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Vayu-Desktop-03.02.48-win-x64
+          name: Vayu-Desktop-03.02.48-native-win-x64
           path: release-out/*
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: env.ONLY_CACHE != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v03.02.48-${{ github.run_number }}
-          name: Vayu Desktop 03.02.48 (Build ${{ github.run_number }})
+          name: Vayu Desktop 03.02.48 Native (Build ${{ github.run_number }})
           body_path: release-out/release-notes.md
           draft: false
           prerelease: false

@@ -1,6 +1,6 @@
 # Vayu Desktop
 
-Fast, private Windows Telegram client built with **Tauri v2 (Rust)** and **Telegram Web A**.
+Fast, private **native C++ / Qt6** Windows desktop client for Telegram.
 
 - **Display Version:** `03.02.48`
 - **Website:** https://vayu.barbarik.dev
@@ -8,25 +8,22 @@ Fast, private Windows Telegram client built with **Tauri v2 (Rust)** and **Teleg
 - **Repository:** https://github.com/risumisra/Vayu-Desktop
 - **License:** GNU GPL v3.0 or later ([LICENSE](LICENSE))
 
-## Features
+## Architecture
 
-- **Pure Black AMOLED Default:** `#000000` canvas, `#0D0D10` grouped cards with symmetrical `16px` corners and `#19191D` hairline borders, persisted strictly in `%APPDATA%\Vayu\` so OS theme changes never reset it. Switch freely between Pure Black, Dark, Light, and custom wallpapers.
-- **Windows-Native Navigation:** Custom frameless dark titlebar, system tray minimize-to-tray with instant native Windows Toast notifications, and a vertical left rail supporting `Icons & Text`, `Icons Only`, `Text Only`, and `Show Contacts Tab`.
-- **Single-Chat Lock & Realistic Decoy Mode:** Windows Hello unlock with Vayu PIN fallback, Unified or Per-Chat PINs with collision guard, strict text-and-sticker Decoy View, empty Decoy profile tabs, stealth Hidden Chats, Win32 `WDA_EXCLUDEFROMCAPTURE` screen-capture shield, and automatic relock triggers (`Win+L`, tray hide, close, idle timeout, and `Ctrl+Shift+L`).
-- **Deep-Settings Quiet View-Once Saving:** Disabled by default under `Vayu Preferences -> Privacy & Media / Advanced`. When enabled, exposes a top-right monochrome save button and `Save Quietly` context menu option saving directly to `%USERPROFILE%\Pictures\Vayu` or `%USERPROFILE%\Videos\Vayu`.
-- **Cross-Platform Custom Emojis:** Supports the `https://vayu.barbarik.dev/e/<id>` entity protocol (`no_webpage = true`), Bio markdown emojis, and local Emoji Status.
-- **Privacy & Local SQLite Storage:** Stay Offline, 3-mode Read Receipts, Pulse Online Scheduler, Hide Typing & Recording, Hide Story Views, Wrong-Chat Guard, Snooze Chats, Panic Mode, Plain Fonts, Protected Content options, Regex Message Filters, Anti-Delete & Edit History (`%APPDATA%\Vayu\vayu_history.db`), and Offline Chat Analytics.
-- **Diagnostics & Updates:** Optional Anonymous Usage Stats (default ON, install ID + platform + version + coarse feature flags only), Crash Reports with local consent dialog (`Vayu Closed Unexpectedly`), and SHA-256 verified in-app updates from GitHub Releases.
+Vayu Desktop is built directly as a native **C++ / Qt6** Windows x64 application (`tdesktop` architecture), with zero webview wrappers or bolted-on overlays:
 
-## Keyboard Shortcuts
+- **Native UI & Settings:** Every menu, chat list, message bubble, context menu, media viewer, and preference screen renders natively in Qt6.
+- **Pure Black AMOLED Theme:** `#000000` canvas, `#0D0D10` grouped cards with `#19191D` borders and `#18181C` inner dividers, `#121215` incoming bubbles, `#242429` outgoing bubbles, and `#FFFFFF` monochrome accents (`native/vayu_theme.tdesktop-theme`).
+- **Privacy & Ghost Mode:** Native Ghost Mode (read receipt modes, stay offline, hide typing/recording, hide story views), SQLite Anti-Delete & Edit History, restricted content (`noforwards`) controls, regex message filters, TTL/secret media saving, and Win32 `WDA_EXCLUDEFROMCAPTURE` capture protection.
+- **Vayu Native Modules (`native/vayu/`):**
+  - Cross-platform custom emoji protocol (`https://vayu.barbarik.dev/e/<id>`, `no_webpage = true`, bio markdown)
+  - Anonymous Usage Stats (`platform: "windows"`, build-time secrets only)
+  - Crash Reporter (`vayu_last_crash.json`, `Vayu Closed Unexpectedly` consent dialog)
+  - GitHub Releases updater (`risumisra/Vayu-Desktop/releases/latest` with SHA-256 verification)
 
-- `Ctrl+K`: Quick switcher
-- `Ctrl+Shift+L`: Global Panic / Lock all chats
-- `Esc`: Close modal or context menu
+## Build Secrets
 
-## Build From Source (Windows)
-
-Required environment variables / GitHub Actions Secrets:
+Set these under GitHub Actions Secrets:
 
 - `TELEGRAM_API_ID`
 - `TELEGRAM_API_HASH`
@@ -34,16 +31,6 @@ Required environment variables / GitHub Actions Secrets:
 - `VAYU_STATS_TOKEN` (optional)
 - `VAYU_CRASH_ENDPOINT` (optional)
 
-```powershell
-npm install
-npm run verify:compliance
-npm run icons:generate
-npm run typecheck:vayu
-npm run prepare:frontend
-npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
-npm run package:windows
-```
-
 ## License
 
-Vayu Desktop is free software released under the GNU General Public License v3.0 or later.
+Vayu Desktop is free software licensed under the GNU General Public License v3.0 or later.

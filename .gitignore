@@ -1,7 +1,8 @@
-node_modules/
-dist/
 .upstream/
-src-tauri/target/
+TBuild/
+out/
+release-out/
+node_modules/
 *.log
 .env
 .env.*
@@ -11,4 +12,4 @@ src-tauri/target/
 *.pfx
 *.p12
 *.sha256
-release-out/
+*.tar.gz

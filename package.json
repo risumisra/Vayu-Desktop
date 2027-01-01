@@ -3,31 +3,12 @@
   "version": "3.2.48",
   "private": true,
   "type": "module",
-  "description": "Vayu Desktop - Fast, private Windows Telegram client",
+  "description": "Vayu Desktop native Windows client (C++ / Qt6)",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "icons:generate": "node scripts/generate-icons.mjs",
-    "typecheck:vayu": "tsc -p tsconfig.vayu.json --noEmit",
-    "build:vayu": "vite build --config vite.vayu.config.ts",
-    "prepare:frontend": "node scripts/prepare-frontend.mjs",
-    "package:windows": "node scripts/package-windows.mjs",
     "verify:compliance": "node scripts/verify-compliance.mjs",
-    "tauri": "tauri"
-  },
-  "dependencies": {
-    "@tauri-apps/api": "^2.5.0",
-    "@tauri-apps/plugin-notification": "^2.2.2",
-    "@tauri-apps/plugin-shell": "^2.2.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.5.0",
-    "@types/node": "^22.15.0",
-    "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^4.4.1",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "patch:native": "node scripts/patch-ayudesktop.mjs",
+    "package:windows": "node scripts/package-windows.mjs"
   }
 }

@@ -18,40 +18,34 @@ function walk(dir, exts) {
   return results;
 }
 
-const rustFiles = walk(resolve(root, 'src-tauri/src'), ['.rs']);
-const tsFiles = walk(resolve(root, 'src/vayu'), ['.ts', '.tsx', '.css']);
+const cppFiles = walk(resolve(root, 'native/vayu'), ['.h', '.cpp']);
 const docFiles = [resolve(root, 'README.md')];
 
-for (const file of [...rustFiles, ...tsFiles]) {
+for (const file of cppFiles) {
   const text = readFileSync(file, 'utf8');
-  const lines = text.split(/\r?\n/);
-  lines.forEach((line, idx) => {
-    const withoutStrings = line
+  text.split(/\r?\n/).forEach((line, idx) => {
+    const stripped = line
       .replace(/https?:\/\/[^\s"'`)]+/g, '')
-      .replace(/ipc:[^\s"'`)]+/g, '')
-      .replace(/vayu:\/\/[^\s"'`)]+/g, '')
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
-      .replace(/'(?:\\.|[^'\\])*'/g, "''");
-    if (withoutStrings.includes('//') || withoutStrings.includes('/*') || withoutStrings.includes('*/')) {
+      .replace(/"(?:\\.|[^"\\])*"/g, '""');
+    if (stripped.includes('//') || stripped.includes('/*') || stripped.includes('*/')) {
       errors.push(`Inline comment found in ${file}:${idx + 1}`);
     }
   });
 }
 
 const forbiddenUi = [/\bexteragram\b/i, /\bayugram\b/i, /@exteraplugins/i, /\u2014/];
-for (const file of [...tsFiles, ...rustFiles, ...docFiles]) {
+for (const file of [...cppFiles, ...docFiles]) {
   const text = readFileSync(file, 'utf8');
   for (const re of forbiddenUi) {
     if (re.test(text)) {
       errors.push(`Forbidden token ${re} found in ${file}`);
     }
   }
-  const stripped = text
+  const clean = text
     .replace(/com\.barbarik\.vayu\.desktop/g, '')
-    .replace(/https:\/\/vayu\.barbarik\.dev[^\s"'`)]*/g, '')
     .replace(/vayu\.barbarik\.dev[^\s"'`)]*/g, '')
-    .replace(/vayu\\\.barbarik\\\.dev[^\s"'`)]*/g, '');
-  if (/barbarik/i.test(stripped)) {
+    .replace(/vayu\\\\?\.barbarik\\\\?\.dev[^\s"'`)]*/g, '');
+  if (/barbarik/i.test(clean)) {
     errors.push(`Unexpected Barbarik credit found in ${file}`);
   }
 }
@@ -61,7 +55,7 @@ const secretPatterns = [
   /VAYU_STATS_TOKEN\s*[:=]\s*['"][^'"]{8,}['"]/i,
   /shauryaforuh@gmail\.com/i,
 ];
-for (const file of [...rustFiles, ...tsFiles, ...docFiles]) {
+for (const file of [...cppFiles, ...docFiles]) {
   const text = readFileSync(file, 'utf8');
   for (const re of secretPatterns) {
     if (re.test(text)) {
@@ -72,10 +66,8 @@ for (const file of [...rustFiles, ...tsFiles, ...docFiles]) {
 
 if (errors.length > 0) {
   console.error('Compliance audit failed:');
-  for (const e of errors) {
-    console.error(` - ${e}`);
-  }
+  for (const e of errors) console.error(` - ${e}`);
   process.exit(1);
 }
 
-console.log(`Compliance audit passed (${rustFiles.length} Rust, ${tsFiles.length} Vayu UI, ${docFiles.length} doc files checked).`);
+console.log(`Compliance audit passed (${cppFiles.length} native C++/Qt, ${docFiles.length} doc files checked).`);
