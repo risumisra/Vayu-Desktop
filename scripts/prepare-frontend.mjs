@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
@@ -77,5 +77,21 @@ cpSync(vayuDist, tempVayu, { recursive: true });
 rmSync(distDir, { recursive: true, force: true });
 cpSync(upstreamDist, distDir, { recursive: true });
 cpSync(tempVayu, resolve(distDir, 'vayu'), { recursive: true });
+
+const builtIndexPath = resolve(distDir, 'index.html');
+let builtIndex = readFileSync(builtIndexPath, 'utf8');
+if (!builtIndex.includes('./vayu/vayu.css')) {
+  builtIndex = builtIndex.replace(
+    '</head>',
+    '  <link rel="stylesheet" href="./vayu/vayu.css">\n</head>',
+  );
+}
+if (!builtIndex.includes('./vayu/vayu.js')) {
+  builtIndex = builtIndex.replace(
+    '</body>',
+    '  <script type="module" src="./vayu/vayu.js"></script>\n</body>',
+  );
+}
+writeFileSync(builtIndexPath, builtIndex, 'utf8');
 
 console.log('[prepare] combined Telegram Web A + Vayu frontend bundle ready in dist/');

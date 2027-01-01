@@ -68,13 +68,7 @@ replaceIfPresent('index.html', (src) => {
   if (!out.includes('vayu-frame0-style')) {
     out = out.replace(
       '</head>',
-      '  <style id="vayu-frame0-style">html,body,#root{background:#000000;color:#f5f5f7;}</style>\n  <link rel="stylesheet" href="./vayu/vayu.css">\n</head>',
-    );
-  }
-  if (!out.includes('./vayu/vayu.js')) {
-    out = out.replace(
-      '</body>',
-      '  <script type="module" src="./vayu/vayu.js"></script>\n</body>',
+      '  <style id="vayu-frame0-style">html,body,#root{background:#000000;color:#f5f5f7;}</style>\n</head>',
     );
   }
   return out;
