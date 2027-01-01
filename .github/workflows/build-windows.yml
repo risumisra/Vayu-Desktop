@@ -1,0 +1,90 @@
+name: Build Windows Desktop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: always
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      VAYU_STATS_ENDPOINT: ${{ secrets.VAYU_STATS_ENDPOINT }}
+      VAYU_STATS_TOKEN: ${{ secrets.VAYU_STATS_TOKEN }}
+      VAYU_CRASH_ENDPOINT: ${{ secrets.VAYU_CRASH_ENDPOINT }}
+
+    steps:
+      - name: Checkout Vayu Desktop
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Vayu Desktop dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify compliance rules
+        run: npm run verify:compliance
+
+      - name: Generate monochrome icons
+        run: npm run icons:generate
+
+      - name: Typecheck Vayu TypeScript
+        run: npm run typecheck:vayu
+
+      - name: Prepare combined Telegram Web A + Vayu frontend
+        run: npm run prepare:frontend
+
+      - name: Check Rust backend
+        working-directory: src-tauri
+        run: cargo check --target x86_64-pc-windows-msvc
+
+      - name: Build Tauri v2 Windows installer
+        run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
+
+      - name: Package installer, portable ZIP, and SHA-256 sidecars
+        run: npm run package:windows
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vayu-Desktop-03.02.48-win-x64
+          path: release-out/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v03.02.48-${{ github.run_number }}
+          name: Vayu Desktop 03.02.48 (Build ${{ github.run_number }})
+          body_path: release-out/release-notes.md
+          draft: false
+          prerelease: false
+          make_latest: 'true'
+          files: |
+            release-out/VAYU-win-x64-*.exe
+            release-out/VAYU-win-x64-*.exe.sha256
+            release-out/VAYU-win-x64-*.zip
+            release-out/VAYU-win-x64-*.zip.sha256
