@@ -54,7 +54,7 @@ export const LeftRail: FC<LeftRailProps> = ({
     <button
       key={entry.id}
       type="button"
-      className={`vayu-rail-btn${activeTab === entry.id ? ' active' : ''}${mode === 2 ? ' text-only' : ''}`}
+      className={`vayu-rail-btn${activeTab === entry.id ? ' active' : ''}${mode === 2 ? ' text-only' : ''}${mode === 1 ? ' icon-only' : ''}`}
       title={entry.label}
       aria-label={entry.label}
       onClick={() => onSelect(entry.id)}
@@ -68,10 +68,11 @@ export const LeftRail: FC<LeftRailProps> = ({
     <nav className="vayu-rail" aria-label="Primary navigation">
       <div className="vayu-rail-group">{topEntries.map(renderButton)}</div>
 
-      <div className="vayu-rail-group">
+      <div className="vayu-rail-group vayu-rail-bottom">
+        <div className="vayu-rail-divider" aria-hidden="true" />
         <button
           type="button"
-          className={`vayu-rail-btn${mode === 2 ? ' text-only' : ''}`}
+          className={`vayu-rail-btn${mode === 2 ? ' text-only' : ''}${mode === 1 ? ' icon-only' : ''}`}
           title="History"
           aria-label="History"
           onClick={onOpenHistory}

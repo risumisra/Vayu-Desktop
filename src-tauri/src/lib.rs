@@ -124,6 +124,21 @@ pub fn run() {
                 .build(app)?;
 
             if let Some(win) = app.get_webview_window("main") {
+                if let Ok(Some(monitor)) = win.current_monitor() {
+                    let scale = monitor.scale_factor();
+                    let max_w = (monitor.size().width as f64 / scale * 0.94).max(640.0);
+                    let max_h = (monitor.size().height as f64 / scale * 0.90).max(480.0);
+                    if let Ok(cur) = win.outer_size() {
+                        let cur_w = cur.width as f64 / scale;
+                        let cur_h = cur.height as f64 / scale;
+                        if cur_w > max_w || cur_h > max_h {
+                            let target_w = cur_w.min(max_w).round();
+                            let target_h = cur_h.min(max_h).round();
+                            let _ = win.set_size(tauri::LogicalSize::new(target_w, target_h));
+                            let _ = win.center();
+                        }
+                    }
+                }
                 let _ = register_session_lock_listener(&win, app.handle().clone());
                 if startup_cfg.launch_minimized {
                     let _ = win.hide();

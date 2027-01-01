@@ -182,6 +182,8 @@ export function startDomBridge(
     rafPending = false;
     const cfg = getConfig();
     const activeChatId = extractActiveChatId();
+    document.body.classList.toggle('vayu-has-chat-list', Boolean(document.querySelector('#LeftColumn')));
+    document.body.classList.toggle('vayu-chat-open', Boolean(activeChatId));
     lockStore.setActiveChat(activeChatId);
     const snap = lockStore.getSnapshot();
 

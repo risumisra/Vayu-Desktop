@@ -5,6 +5,7 @@ import {
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
+  SearchIcon,
   ShieldIcon,
   VayuMark,
 } from '../icons';
@@ -46,14 +47,16 @@ export const Titlebar: FC<TitlebarProps> = ({
       )}
     </div>
 
-    <div className="vayu-titlebar-status" data-tauri-drag-region>
+    <div className="vayu-titlebar-center" data-tauri-drag-region>
       <button
         type="button"
-        className="vayu-link"
+        className="vayu-cmd-pill"
         onClick={onQuickSwitch}
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        aria-label="Quick Switcher"
       >
-        Ctrl+K
+        <SearchIcon size={12} />
+        <span>Search or jump to chat...</span>
+        <kbd className="vayu-kbd">Ctrl+K</kbd>
       </button>
     </div>
 

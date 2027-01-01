@@ -21,6 +21,7 @@ import { LegalDialog } from './components/LegalDialog';
 import { AnalyticsModal } from './components/AnalyticsModal';
 import { HistoryModal } from './components/HistoryModal';
 import { QuickSwitcherModal } from './components/QuickSwitcherModal';
+import { VayuMark } from './icons';
 
 export const VayuApp: FC = () => {
   const [config, setConfig] = useState<VayuConfig>(VAYU_DEFAULT_CONFIG);
@@ -240,6 +241,26 @@ export const VayuApp: FC = () => {
         onSelect={handleRailSelect}
         onOpenHistory={() => setModal('history')}
       />
+
+      {!activeChatId && modal === null && !panicActive && (
+        <div className="vayu-empty-state" aria-hidden="true">
+          <div className="vayu-empty-card">
+            <div className="vayu-empty-mark">
+              <VayuMark size={28} />
+            </div>
+            <div className="vayu-empty-title">Vayu</div>
+            <div className="vayu-empty-subtitle">Select a chat to start messaging</div>
+            <button
+              type="button"
+              className="vayu-empty-cta"
+              onClick={() => setModal('quick-switcher')}
+            >
+              Quick Switch
+              <kbd className="vayu-kbd">Ctrl+K</kbd>
+            </button>
+          </div>
+        </div>
+      )}
 
       {modal === 'preferences' && (
         <PreferencesModal
