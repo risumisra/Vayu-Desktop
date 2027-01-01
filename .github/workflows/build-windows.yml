@@ -41,6 +41,12 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
+      - name: Cache upstream frontend node_modules
+        uses: actions/cache@v4
+        with:
+          path: .upstream/telegram-tt/node_modules
+          key: upstream-nm-${{ runner.os }}-node24-v1
+
       - name: Install Vayu Desktop dependencies
         run: npm install --no-audit --no-fund
 

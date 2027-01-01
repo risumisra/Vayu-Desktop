@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
@@ -15,7 +15,19 @@ function run(cmd, cwd = root, env = process.env) {
 mkdirSync(resolve(root, '.upstream'), { recursive: true });
 
 if (!existsSync(resolve(upstreamDir, 'package.json'))) {
-  run('git clone --depth 1 https://github.com/Ajaxy/telegram-tt.git .upstream/telegram-tt');
+  if (existsSync(resolve(upstreamDir, 'node_modules'))) {
+    const tmpClone = resolve(root, '.upstream/telegram-tt-tmp');
+    rmSync(tmpClone, { recursive: true, force: true });
+    run('git clone --depth 1 https://github.com/Ajaxy/telegram-tt.git .upstream/telegram-tt-tmp');
+    const savedNm = resolve(root, '.upstream/saved-nm');
+    rmSync(savedNm, { recursive: true, force: true });
+    renameSync(resolve(upstreamDir, 'node_modules'), savedNm);
+    rmSync(upstreamDir, { recursive: true, force: true });
+    renameSync(tmpClone, upstreamDir);
+    renameSync(savedNm, resolve(upstreamDir, 'node_modules'));
+  } else {
+    run('git clone --depth 1 https://github.com/Ajaxy/telegram-tt.git .upstream/telegram-tt');
+  }
 }
 
 run('npm run build:vayu');
@@ -38,7 +50,7 @@ const envContent = [
   'APP_NAME=Vayu',
   `TELEGRAM_API_ID=${telegramApiId}`,
   `TELEGRAM_API_HASH=${telegramApiHash}`,
-  'BASE_URL=./',
+  'BASE_URL=https://vayu.barbarik.dev/',
 ].join('\n');
 writeFileSync(resolve(upstreamDir, '.env.production'), envContent, 'utf8');
 
@@ -49,7 +61,7 @@ run('npm run build:production', upstreamDir, {
   APP_NAME: 'Vayu',
   TELEGRAM_API_ID: telegramApiId,
   TELEGRAM_API_HASH: telegramApiHash,
-  BASE_URL: './',
+  BASE_URL: 'https://vayu.barbarik.dev/',
 });
 
 const upstreamDist = resolve(upstreamDir, 'dist');
