@@ -71,7 +71,7 @@ pub fn send_startup_ping_async(cfg: VayuConfig) {
     }
     let token = option_env!("VAYU_STATS_TOKEN").unwrap_or("").trim().to_string();
 
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         let mut state = load_state();
         if state.install_id.is_empty() {
             state.install_id = Uuid::new_v4().to_string();
