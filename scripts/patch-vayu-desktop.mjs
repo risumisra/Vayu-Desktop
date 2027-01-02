@@ -120,7 +120,7 @@ patchFile('Telegram/SourceFiles/ayu/utils/rc_manager.cpp', (src) =>
       'void RCManager::start() {',
       'void RCManager::start() {\n\treturn;',
     )
-    .replaceAll('LOG(("RCManager:', 'DEBUG_LOG(("VayuMeta:'),
+    .replace(/\b(?:DEBUG_)?LOG\(\("RCManager:/g, 'DEBUG_LOG(("VayuMeta:'),
 );
 
 patchFile('Telegram/SourceFiles/ayu/ui/ayu_logo.cpp', (src) =>
