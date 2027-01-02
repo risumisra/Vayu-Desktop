@@ -27,7 +27,7 @@ int ExtractBuildNumber(const QString &tag) {
 }
 
 void CheckGitHubUpdatesAsync(std::function<void(const UpdateInfo &)> onResult) {
-	QNetworkRequest req(QUrl(QString::fromUtf8(kReleasesApiUrl)));
+	QNetworkRequest req{QUrl(QString::fromUtf8(kReleasesApiUrl))};
 	req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Vayu-Desktop-Updater"));
 	req.setTransferTimeout(8000);
 	auto *nam = new QNetworkAccessManager();

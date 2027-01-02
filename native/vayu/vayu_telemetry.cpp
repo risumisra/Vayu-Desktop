@@ -93,7 +93,7 @@ void SendAnonymousStartupPing(bool enabled, const TelemetryFlags &flags) {
 	const auto url = endpoint.endsWith(QStringLiteral("/collect"))
 		? endpoint
 		: (endpoint.endsWith('/') ? endpoint + QStringLiteral("collect") : endpoint + QStringLiteral("/collect"));
-	QNetworkRequest req(QUrl(url));
+	QNetworkRequest req{QUrl(url)};
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json; charset=UTF-8"));
 	req.setTransferTimeout(5000);
 	const auto token = QString::fromUtf8(kStatsToken).trimmed();

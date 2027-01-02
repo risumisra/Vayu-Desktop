@@ -34,7 +34,7 @@ void PostCrashReport(const QByteArray &body) {
 	const auto url = endpoint.endsWith(QStringLiteral("/crash-report"))
 		? endpoint
 		: (endpoint.endsWith('/') ? endpoint + QStringLiteral("crash-report") : endpoint + QStringLiteral("/crash-report"));
-	QNetworkRequest req(QUrl(url));
+	QNetworkRequest req{QUrl(url)};
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json; charset=UTF-8"));
 	req.setTransferTimeout(8000);
 	const auto token = QString::fromUtf8(kStatsToken).trimmed();
