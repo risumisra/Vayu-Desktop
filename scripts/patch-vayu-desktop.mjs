@@ -127,8 +127,18 @@ patchFile('Telegram/SourceFiles/ayu/ui/ayu_logo.cpp', (src) =>
   src.replace('tdata/AyuGram-', 'tdata/Vayu-'),
 );
 
+patchFile('Telegram/SourceFiles/ayu/ui/settings/settings_other.cpp', (src) =>
+  src
+    .replace('BuildDonations(builder);', '')
+    .replace('https://boosty.to/alexeyzavar', 'https://vayu.barbarik.dev'),
+);
+
 patchFile('Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp', (src) =>
   replaceBrandText(src)
+    .replace(
+      '#include "ayu/ui/settings/settings_main.h"',
+      '#include "ayu/ui/settings/settings_main.h"\n#include "vayu/vayu_preferences_dialog.h"',
+    )
     .replace(
       'u"AyuGram Desktop v"_q\n\t\t\t\t\t\t+ QString::fromLatin1(AppVersionStr)',
       'u"Vayu 03.02.48"_q',
@@ -136,6 +146,10 @@ patchFile('Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp', (src) =>
     .replace(
       'u"Vayu v"_q\n\t\t\t\t\t\t+ QString::fromLatin1(AppVersionStr)',
       'u"Vayu 03.02.48"_q',
+    )
+    .replace(
+      'builder.addSectionButton({\n\t\t.title = tr::ayu_CategoryOther(),',
+      'builder.addButton({\n\t\t.id = u"vayu/features"_q,\n\t\t.title = rpl::single(u"Vayu Features & Privacy"_q),\n\t\t.icon = { &st::menuIconLock },\n\t\t.onClick = [=] {\n\t\t\tVayu::ShowVayuPreferencesDialog();\n\t\t},\n\t});\n\tbuilder.addSectionButton({\n\t\t.title = tr::ayu_CategoryOther(),',
     )
     .replace('u"Crowdin"_q', 'u"GitHub"_q'),
 );
@@ -312,6 +326,18 @@ patchFile('Telegram/CMakeLists.txt', (src) => {
 set(vayu_files
     vayu/vayu_build_config.h
     vayu/vayu_meta.h
+    vayu/vayu_config.h
+    vayu/vayu_config.cpp
+    vayu/vayu_security.h
+    vayu/vayu_security.cpp
+    vayu/vayu_plain_fonts.h
+    vayu/vayu_plain_fonts.cpp
+    vayu/vayu_quiet_media.h
+    vayu/vayu_quiet_media.cpp
+    vayu/vayu_pulse_scheduler.h
+    vayu/vayu_pulse_scheduler.cpp
+    vayu/vayu_analytics.h
+    vayu/vayu_analytics.cpp
     vayu/vayu_custom_emoji.h
     vayu/vayu_custom_emoji.cpp
     vayu/vayu_telemetry.h
@@ -320,12 +346,21 @@ set(vayu_files
     vayu/vayu_crash.cpp
     vayu/vayu_updater.h
     vayu/vayu_updater.cpp
+    vayu/vayu_preferences_dialog.h
+    vayu/vayu_preferences_dialog.cpp
 )
 set(vayu_src_paths
+    \${src_loc}/vayu/vayu_config.cpp
+    \${src_loc}/vayu/vayu_security.cpp
+    \${src_loc}/vayu/vayu_plain_fonts.cpp
+    \${src_loc}/vayu/vayu_quiet_media.cpp
+    \${src_loc}/vayu/vayu_pulse_scheduler.cpp
+    \${src_loc}/vayu/vayu_analytics.cpp
     \${src_loc}/vayu/vayu_custom_emoji.cpp
     \${src_loc}/vayu/vayu_telemetry.cpp
     \${src_loc}/vayu/vayu_crash.cpp
     \${src_loc}/vayu/vayu_updater.cpp
+    \${src_loc}/vayu/vayu_preferences_dialog.cpp
 )
 set_source_files_properties(\${vayu_src_paths} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 `;
@@ -333,7 +368,7 @@ set_source_files_properties(\${vayu_src_paths} PROPERTIES SKIP_PRECOMPILE_HEADER
   out = out.replace('${ayugram_files}', '${ayugram_files}\n    ${vayu_files}');
   out = out.replace(
     'target_include_directories(Telegram PRIVATE ${src_loc})',
-    'target_include_directories(Telegram PRIVATE ${src_loc})\nif (WIN32)\n    target_link_libraries(Telegram PRIVATE dnsapi)\nendif()',
+    'target_include_directories(Telegram PRIVATE ${src_loc})\nif (WIN32)\n    target_link_libraries(Telegram PRIVATE dnsapi runtimeobject)\nendif()',
   );
   return out;
 });
@@ -344,7 +379,7 @@ patchFile('Telegram/SourceFiles/ayu/ayu_infra.cpp', (src) => {
   }
   let out = src.replace(
     '#include "ayu/ayu_infra.h"',
-    '#include "ayu/ayu_infra.h"\n#include "vayu/vayu_telemetry.h"',
+    '#include "ayu/ayu_infra.h"\n#include "vayu/vayu_config.h"\n#include "vayu/vayu_crash.h"\n#include "vayu/vayu_telemetry.h"',
   );
   out = out.replace(
     'AyuLanguage::currentInstance()->fetchLanguage(id, baseId);',
@@ -352,7 +387,7 @@ patchFile('Telegram/SourceFiles/ayu/ayu_infra.cpp', (src) => {
   );
   out = out.replace(
     'InitTranslator();',
-    'InitTranslator();\n\tVayu::SendAnonymousStartupPing(true, {});',
+    'InitTranslator();\n\tconst auto &vcfg = Vayu::VayuConfigStore::instance().data();\n\tVayu::TelemetryFlags vflags;\n\tvflags.themeMode = vcfg.themeMode;\n\tvflags.railMode = vcfg.railDisplayMode;\n\tvflags.chatLockInUse = !vcfg.lockedChatIds.isEmpty() || !vcfg.unifiedRealPinHash.isEmpty();\n\tvflags.decoyConfigured = vcfg.enableDecoyPin && !vcfg.unifiedDecoyPinHash.isEmpty();\n\tvflags.quietViewOnce = vcfg.quietViewOnce;\n\tvflags.plainFonts = vcfg.plainFontsNames || vcfg.plainFontsMessages;\n\tvflags.customEmojis = vcfg.customEmojisEnabled;\n\tVayu::SendAnonymousStartupPing(vcfg.anonymousUsageStats, vflags);\n\tVayu::PromptPendingCrashReportIfAny(vcfg.crashReportsEnabled);',
   );
   return out;
 });
