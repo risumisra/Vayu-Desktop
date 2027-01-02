@@ -100,9 +100,22 @@ patchFile('Telegram/SourceFiles/ayu/ui/ayu_logo.cpp', (src) =>
   src.replace('tdata/AyuGram-', 'tdata/Vayu-'),
 );
 
+function replaceBrandInStringsFile(src) {
+  return src
+    .split(/\r?\n/)
+    .map((line) => {
+      const m = /^(\s*"[^"]+"\s*=\s*")(.*)(";\s*)$/.exec(line);
+      if (!m) {
+        return line;
+      }
+      return `${m[1]}${replaceAllBrandStrings(m[2])}${m[3]}`;
+    })
+    .join('\n');
+}
+
 for (const file of walkFiles(join(target, 'Telegram/Resources/langs'), ['.strings'])) {
   const before = readFileSync(file, 'utf8');
-  const after = replaceAllBrandStrings(before);
+  const after = replaceBrandInStringsFile(before);
   if (after !== before) {
     writeFileSync(file, after, 'utf8');
   }
