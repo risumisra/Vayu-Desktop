@@ -107,6 +107,7 @@ jobs:
           restore-keys: win-x64-libs-
 
       - name: Prepare native C++/Qt6 Libraries (skip-release fast path)
+        if: steps.cache-libs.outputs.cache-hit != 'true'
         run: |
           set CARGO_INCREMENTAL=0
           call "%TDESKTOP_DIR%\Telegram\build\prepare\win.bat" skip-release silent
@@ -134,7 +135,7 @@ jobs:
             set API_ARGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%
           )
           cd /d "%TDESKTOP_DIR%\Telegram"
-          call configure.bat x64 %API_ARGS% -D CMAKE_CONFIGURATION_TYPES=Debug -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          call configure.bat x64 -T version=%VCToolsVersion% %API_ARGS% -D CMAKE_CONFIGURATION_TYPES=Debug -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           cmake --build ..\out --config Debug --parallel
 
       - name: Package installer, portable ZIP, and SHA-256 sidecars
