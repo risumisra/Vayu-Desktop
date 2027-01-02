@@ -23,7 +23,7 @@ function sha256Of(filePath) {
   return hash.digest('hex').toLowerCase();
 }
 
-const candidates = ['Vayu.exe', 'AyuGram.exe', 'Telegram.exe'];
+const candidates = ['Vayu.exe', 'Telegram.exe'];
 const foundExe = candidates.find((n) => existsSync(join(releaseBinDir, n)));
 if (!foundExe) {
   throw new Error(`No compiled executable found in ${releaseBinDir}`);

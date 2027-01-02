@@ -8,7 +8,7 @@
   "scripts": {
     "icons:generate": "node scripts/generate-icons.mjs",
     "verify:compliance": "node scripts/verify-compliance.mjs",
-    "patch:native": "node scripts/patch-ayudesktop.mjs",
+    "patch:native": "node scripts/patch-vayu-desktop.mjs",
     "package:windows": "node scripts/package-windows.mjs"
   }
 }

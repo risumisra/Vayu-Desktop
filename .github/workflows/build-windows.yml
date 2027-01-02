@@ -83,7 +83,7 @@ jobs:
           Remove-Item $archive -Force -ErrorAction SilentlyContinue
 
       - name: Apply Vayu branding, Pure Black theme, icons, and native modules
-        run: node scripts/patch-ayudesktop.mjs
+        run: node scripts/patch-vayu-desktop.mjs
 
       - name: Setup MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
