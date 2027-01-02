@@ -201,6 +201,10 @@ set_source_files_properties(\${vayu_src_paths} PROPERTIES SKIP_PRECOMPILE_HEADER
 `;
   let out = src.replace('set(ayugram_files', `${block}\nset(ayugram_files`);
   out = out.replace('${ayugram_files}', '${ayugram_files}\n    ${vayu_files}');
+  out = out.replace(
+    'target_include_directories(Telegram PRIVATE ${src_loc})',
+    'target_include_directories(Telegram PRIVATE ${src_loc})\nif (WIN32)\n    target_link_libraries(Telegram PRIVATE dnsapi)\nendif()',
+  );
   return out;
 });
 
